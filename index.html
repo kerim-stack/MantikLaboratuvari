@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mantık Laboratuvarı</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+            background-color: #020617;
+            color: #e2e8f0;
+            overscroll-behavior: none;
+            margin: 0;
+            overflow-x: hidden;
+        }
+
+        #plasma-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            opacity: 0.8;
+        }
+
+        /* 3D Switch Stili */
+        .switch-base {
+            box-shadow: 
+                inset 0 2px 4px rgba(255,255,255,0.1),
+                inset 0 -2px 4px rgba(0,0,0,0.4),
+                0 4px 8px rgba(0,0,0,0.5);
+        }
+        
+        .switch-thumb {
+            transition: all 0.4s cubic-bezier(0.4, 0.0, 0.2, 1);
+            box-shadow: 
+                0 2px 4px rgba(0,0,0,0.4),
+                inset 0 1px 0 rgba(255,255,255,0.2);
+        }
+
+        .switch-thumb.active {
+            box-shadow: 
+                0 0 15px rgba(251, 191, 36, 0.5),
+                0 2px 4px rgba(0,0,0,0.4),
+                inset 0 1px 0 rgba(255,255,255,0.4);
+        }
+
+        /* LED Glow */
+        .led-glow {
+            box-shadow: 0 0 10px #ef4444, 0 0 20px #ef4444;
+        }
+        .led-glow.active {
+            background-color: #10b981;
+            box-shadow: 0 0 10px #10b981, 0 0 20px #10b981, 0 0 40px #10b981;
+        }
+
+        /* Glassmorphism Panel */
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        /* --- YENİ 3D LAMBA STİLLERİ --- */
+        .bulb-assembly {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            /* Mobilde varsayılan olarak biraz küçült, JS ile gerekirse scale eklenir */
+            transform-origin: center top;
+        }
+
+        /* Kablo */
+        .bulb-wire {
+            width: 4px;
+            height: 40px;
+            background: linear-gradient(90deg, #374151, #6b7280, #374151);
+            margin-bottom: -2px;
+            z-index: 1;
+        }
+
+        /* Duy (Socket) */
+        .bulb-socket {
+            width: 44px;
+            height: 40px;
+            background: linear-gradient(90deg, #4b5563 0%, #d1d5db 50%, #4b5563 100%);
+            border-radius: 4px;
+            z-index: 2;
+            position: relative;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.5);
+        }
+        /* Duy Vida Dişleri */
+        .bulb-socket::after {
+            content: '';
+            position: absolute;
+            left: 0; right: 0; top: 6px; bottom: 6px;
+            background: repeating-linear-gradient(
+                180deg,
+                transparent 0,
+                transparent 5px,
+                rgba(0,0,0,0.3) 5px,
+                rgba(0,0,0,0.3) 7px
+            );
+        }
+
+        /* Cam Fanus */
+        .bulb-glass {
+            width: 100px;
+            height: 100px;
+            background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.1), rgba(255,255,255,0.05) 20%, rgba(255,255,255,0) 60%);
+            border-radius: 50%;
+            margin-top: -10px;
+            position: relative;
+            z-index: 3;
+            border: 1px solid rgba(255,255,255,0.15);
+            box-shadow: 
+                inset -15px -15px 30px rgba(0,0,0,0.4),
+                inset 5px 5px 20px rgba(255,255,255,0.1),
+                0 10px 20px rgba(0,0,0,0.3);
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Cam Yansıması (Glare) */
+        .bulb-glass::before {
+            content: '';
+            position: absolute;
+            top: 20%;
+            right: 25%;
+            width: 16px;
+            height: 8px;
+            background: rgba(255,255,255,0.6);
+            border-radius: 50%;
+            transform: rotate(-45deg);
+            filter: blur(1px);
+        }
+
+        /* Filaman */
+        .bulb-filament {
+            width: 40px;
+            height: 40px;
+            border: 2px solid rgba(255,255,255,0.2);
+            border-top: none;
+            border-radius: 0 0 20px 20px;
+            position: relative;
+            transition: all 0.3s;
+        }
+        .bulb-filament::after {
+            content: '';
+            position: absolute;
+            top: 10px; left: 50%; transform: translateX(-50%);
+            width: 30px; height: 15px;
+            border-bottom: 2px solid rgba(255,255,255,0.2);
+            border-radius: 50%;
+        }
+
+        /* --- AKTİF (YANAN) DURUM --- */
+        .bulb-assembly.active .bulb-glass {
+            background: radial-gradient(circle at 50% 50%, #ffffff 0%, #fef3c7 30%, #fbbf24 60%, #d97706 100%);
+            border-color: #fff;
+            box-shadow: 
+                0 0 30px #fbbf24,
+                0 0 60px #f59e0b,
+                0 0 100px #d97706,
+                inset 0 0 30px #fff;
+        }
+
+        .bulb-assembly.active .bulb-filament {
+            border-color: #fff;
+            filter: drop-shadow(0 0 5px #fff);
+        }
+        .bulb-assembly.active .bulb-filament::after {
+            border-color: #fff;
+        }
+
+        /* Select Customization */
+        select option {
+            background-color: #1e293b;
+            color: white;
+        }
+
+        /* Mobile specific adjustments for Bulb */
+        @media (max-width: 640px) {
+            .bulb-glass {
+                width: 80px;
+                height: 80px;
+            }
+            .bulb-socket {
+                width: 35px;
+                height: 32px;
+            }
+            .bulb-wire {
+                height: 25px;
+            }
+            .bulb-filament {
+                width: 32px;
+                height: 32px;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4 md:p-6 selection:bg-indigo-500 selection:text-white overflow-x-hidden">
+    <canvas id="plasma-bg"></canvas>
+
+    <!-- Ana Konteyner -->
+    <div class="w-full max-w-5xl glass-panel rounded-2xl md:rounded-3xl shadow-2xl overflow-hidden relative animate-fade-in-up my-auto">
+        
+        <!-- Üst Dekor Çizgisi -->
+        <div class="h-1 w-full bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500"></div>
+
+        <!-- Header -->
+        <div class="p-5 md:p-8 flex flex-col md:flex-row justify-between items-stretch md:items-center border-b border-white/5 gap-4">
+            <div class="flex items-center gap-3 md:gap-4">
+                <div class="w-10 h-10 md:w-12 md:h-12 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/20 flex-shrink-0">
+                    <i class="fas fa-microchip text-lg md:text-xl text-white"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl md:text-2xl font-bold text-white tracking-tight">Mantık Laboratuvarı</h1>
+                    <div class="flex items-center gap-2 text-xs md:text-sm text-slate-400">
+                        <span id="level-indicator" class="font-medium text-slate-300">Seviye 1</span>
+                        <span class="w-1 h-1 rounded-full bg-slate-600"></span>
+                        <span class="uppercase tracking-wider opacity-70">Sistem Hazır</span>
+                    </div>
+                </div>
+                <button onclick="showIntroModal()" class="ml-auto md:ml-2 w-8 h-8 rounded-full border border-white/10 hover:bg-white/10 text-slate-400 hover:text-white transition flex items-center justify-center flex-shrink-0" title="Nasıl Oynanır?">
+                    <i class="fas fa-question text-xs"></i>
+                </button>
+            </div>
+
+            <!-- Sayaç Paneli -->
+            <div class="flex items-center justify-between md:justify-start gap-4 bg-slate-900/50 p-1.5 pr-5 rounded-full border border-white/5 mt-2 md:mt-0">
+                <div class="flex items-center gap-2">
+                    <div class="bg-slate-800 p-2 rounded-full text-amber-400">
+                        <i class="fas fa-bolt text-sm"></i>
+                    </div>
+                    <span class="text-[10px] text-slate-400 uppercase tracking-widest font-semibold md:hidden">Enerji Hakkı</span>
+                </div>
+                <div class="flex flex-col items-end leading-none">
+                    <span class="text-[10px] text-slate-400 uppercase tracking-widest font-semibold hidden md:block">Enerji Hakkı</span>
+                    <div class="font-mono font-bold text-lg text-white tracking-wider" id="trip-count">0 / 0</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Oyun Alanı -->
+        <div id="game-area" class="p-6 md:p-12 relative max-h-[75vh] md:max-h-none overflow-y-auto md:overflow-visible custom-scroll">
+            
+            <!-- Anahtarlar Bölümü -->
+            <div class="mb-8 md:mb-10">
+                <div class="flex items-center justify-between mb-6 md:mb-8">
+                    <h2 class="text-base md:text-lg font-semibold text-slate-200 flex items-center gap-2">
+                        <i class="fas fa-toggle-on text-indigo-400"></i>
+                        Kontrol Paneli
+                    </h2>
+                    <div class="h-px flex-1 bg-gradient-to-r from-white/10 to-transparent ml-4"></div>
+                </div>
+                
+                <div id="switches-container" class="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6 justify-items-center">
+                    <!-- JS ile dinamik eklenecek -->
+                </div>
+            </div>
+
+            <!-- Alt Kontrol Barı -->
+            <div class="flex flex-col md:flex-row gap-4 mt-8 md:mt-12 pt-6 md:pt-8 border-t border-white/5 pb-4 md:pb-0">
+                <button id="check-btn" onclick="checkBulbs()" class="group relative flex-1 overflow-hidden rounded-2xl bg-slate-800 p-4 text-center transition-all hover:bg-slate-700 hover:shadow-lg hover:shadow-indigo-500/10 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed border border-white/5">
+                    <div class="relative z-10 flex items-center justify-center gap-3">
+                        <i class="fas fa-eye text-indigo-400 text-lg md:text-xl group-hover:scale-110 transition-transform"></i>
+                        <div class="flex flex-col items-start">
+                            <span class="font-bold text-white text-base md:text-lg">Lambaları Kontrol Et</span>
+                            <span class="text-xs text-slate-400 group-hover:text-slate-300">Enerji harcar</span>
+                        </div>
+                    </div>
+                </button>
+
+                <button onclick="submitGuess()" class="group relative flex-1 overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 p-4 text-center transition-all hover:shadow-lg hover:shadow-emerald-500/20 active:scale-[0.98] border border-white/10">
+                    <div class="absolute inset-0 bg-white/0 group-hover:bg-white/10 transition-colors"></div>
+                    <div class="relative z-10 flex items-center justify-center gap-3">
+                        <div class="bg-white/20 p-2 rounded-lg text-white">
+                            <i class="fas fa-check"></i>
+                        </div>
+                        <div class="flex flex-col items-start text-left">
+                            <span class="font-bold text-white text-base md:text-lg">Sistemi Doğrula</span>
+                            <span class="text-xs text-emerald-100">Tahminleri onayla</span>
+                        </div>
+                    </div>
+                </button>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Tanıtım Modalı (Modern & Responsive) -->
+    <div id="intro-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
+        <div class="absolute inset-0 bg-slate-950/80 backdrop-blur-sm transition-opacity" onclick="closeIntroModal()"></div>
+        <div class="glass-panel relative w-full max-w-lg rounded-3xl p-6 md:p-8 border border-white/10 shadow-2xl transform transition-all scale-100 max-h-[90vh] overflow-y-auto">
+            
+            <div class="text-center mb-6 md:mb-8">
+                <div class="w-14 h-14 md:w-16 md:h-16 bg-gradient-to-tr from-blue-500 to-indigo-600 rounded-2xl mx-auto flex items-center justify-center mb-4 shadow-lg shadow-indigo-500/30">
+                    <i class="fas fa-lightbulb text-2xl md:text-3xl text-white"></i>
+                </div>
+                <h2 class="text-2xl md:text-3xl font-bold text-white mb-2">Göreve Hoşgeldin</h2>
+                <p class="text-sm md:text-base text-slate-400">Hangi anahtarın hangi lambayı yaktığını bulmak senin işin.</p>
+            </div>
+
+            <div class="space-y-3 md:space-y-4 mb-6 md:mb-8">
+                <div class="flex items-center gap-4 bg-white/5 p-3 md:p-4 rounded-xl border border-white/5">
+                    <div class="w-8 h-8 md:w-10 md:h-10 rounded-full bg-slate-800 flex items-center justify-center text-amber-400 font-bold border border-white/10 flex-shrink-0 text-sm md:text-base">1</div>
+                    <div class="flex-1">
+                        <h3 class="text-white font-semibold text-sm">Anahtarları Aç/Kapa</h3>
+                        <p class="text-xs text-slate-400">Kontrol panelini kullanarak kombinasyon dene.</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-4 bg-white/5 p-3 md:p-4 rounded-xl border border-white/5">
+                    <div class="w-8 h-8 md:w-10 md:h-10 rounded-full bg-slate-800 flex items-center justify-center text-indigo-400 font-bold border border-white/10 flex-shrink-0 text-sm md:text-base">2</div>
+                    <div class="flex-1">
+                        <h3 class="text-white font-semibold text-sm">Lambaları Gözlemle</h3>
+                        <p class="text-xs text-slate-400">Hangi lambaların yandığını not et.</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-4 bg-red-500/10 p-3 md:p-4 rounded-xl border border-red-500/20">
+                    <div class="w-8 h-8 md:w-10 md:h-10 rounded-full bg-red-500/20 flex items-center justify-center text-red-400 font-bold border border-red-500/20 flex-shrink-0 text-sm md:text-base">!</div>
+                    <div class="flex-1">
+                        <h3 class="text-red-200 font-semibold text-sm">Enerji Tasarrufu</h3>
+                        <p class="text-xs text-red-300/70">Gözlem yapma hakkın sınırlı. Stratejik düşün.</p>
+                    </div>
+                </div>
+            </div>
+
+            <button onclick="closeIntroModal()" class="w-full py-3 md:py-4 bg-white text-slate-900 font-bold rounded-xl hover:bg-slate-200 transition-colors shadow-lg shadow-white/10 text-sm md:text-base">
+                Başla
+            </button>
+        </div>
+    </div>
+
+    <!-- Lambalar Odası Modalı (Darkroom Effect & Responsive) -->
+    <div id="bulb-room-modal" class="fixed inset-0 z-50 flex items-center justify-center hidden">
+        <div class="absolute inset-0 bg-black/95 transition-opacity duration-700"></div> <!-- Pitch black room -->
+        
+        <div class="relative w-full max-w-6xl h-full p-4 flex flex-col items-center justify-center z-10 overflow-hidden">
+            <h2 class="text-white/50 text-xs md:text-sm uppercase tracking-[0.3em] mb-8 md:mb-16 border-b border-white/10 pb-4 mt-8">Gözlem Odası</h2>
+            
+            <div id="bulbs-display" class="w-full flex justify-center flex-wrap gap-4 md:gap-16 lg:gap-24 mb-16 overflow-y-auto max-h-[70vh] py-8 custom-scroll">
+                <!-- JS ile dolacak -->
+            </div>
+
+            <div class="absolute bottom-8 md:static">
+                <button onclick="closeBulbRoom()" class="group flex items-center gap-3 bg-slate-800 hover:bg-slate-700 text-white px-6 py-3 md:px-8 md:py-3 rounded-full transition-all border border-white/10 hover:border-white/30 text-sm md:text-base shadow-2xl">
+                    <i class="fas fa-arrow-left group-hover:-translate-x-1 transition-transform text-indigo-400"></i>
+                    <span class="font-medium tracking-wide">Panele Dön</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sonuç Modalı -->
+    <div id="result-modal" class="fixed inset-0 z-[60] flex items-center justify-center p-4 hidden">
+        <div class="absolute inset-0 bg-slate-950/90 backdrop-blur-md"></div>
+        <div class="glass-panel relative max-w-sm w-full p-6 md:p-8 rounded-3xl text-center border border-white/10 animate-fade-in-up">
+            <div id="result-icon-container" class="w-16 h-16 md:w-20 md:h-20 mx-auto rounded-full flex items-center justify-center mb-6 text-2xl md:text-3xl shadow-2xl">
+                <!-- JS -->
+            </div>
+            <h2 id="result-title" class="text-xl md:text-2xl font-bold text-white mb-2"></h2>
+            <p id="result-message" class="text-slate-400 mb-8 text-xs md:text-sm leading-relaxed"></p>
+            
+            <button id="next-level-btn" onclick="nextLevel()" class="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold py-3 md:py-3.5 rounded-xl shadow-lg shadow-indigo-500/25 hidden transition-all text-sm md:text-base">
+                Sonraki Seviyeye Geç <i class="fas fa-chevron-right ml-2 text-xs"></i>
+            </button>
+
+            <button id="restart-btn" onclick="restartLevel()" class="w-full bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white font-bold py-3 md:py-3.5 rounded-xl shadow-lg shadow-rose-500/25 hidden transition-all text-sm md:text-base">
+                <i class="fas fa-redo mr-2 text-xs"></i> Yeniden Başla
+            </button>
+
+            <button id="close-modal-btn" onclick="closeResultModal()" class="w-full bg-white/5 hover:bg-white/10 text-slate-300 py-3 md:py-3.5 rounded-xl mt-3 transition-colors text-xs md:text-sm font-medium">
+                Pencereyi Kapat
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Oyun Verileri
+        const gameConfig = [
+            { level: 1, items: 2, title: "Seviye 1: Çırak", maxTrips: 1 },
+            { level: 2, items: 4, title: "Seviye 2: Usta", maxTrips: 2 },
+            { level: 3, items: 8, title: "Seviye 3: Baş Mühendis", maxTrips: 3 }
+        ];
+
+        let currentLevelIndex = 0;
+        let switchStates = []; 
+        let mapping = []; 
+        let trips = 0;
+        let userGuesses = []; 
+        let history = [];
+        let bgMusic = null; // Background music
+        const letters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+
+        function initGame() {
+            loadLevel(0);
+            showIntroModal();
+        }
+
+        function showIntroModal() {
+            document.getElementById('intro-modal').classList.remove('hidden');
+        }
+
+        function closeIntroModal() {
+            document.getElementById('intro-modal').classList.add('hidden');
+            
+            // Start background music on user interaction
+            if (!bgMusic) {
+                bgMusic = new Audio('1.mp3');
+                bgMusic.loop = true;
+                bgMusic.volume = 0.3;
+                bgMusic.play().catch(e => console.error("Audio play failed:", e));
+            }
+        }
+
+        function loadLevel(index) {
+            currentLevelIndex = index;
+            const config = gameConfig[index];
+            const count = config.items;
+
+            switchStates = new Array(count).fill(false);
+            trips = 0;
+            userGuesses = new Array(count).fill('');
+            history = [];
+            
+            mapping = Array.from({length: count}, (_, i) => i);
+            for (let i = mapping.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [mapping[i], mapping[j]] = [mapping[j], mapping[i]];
+            }
+
+            document.getElementById('level-indicator').textContent = config.title;
+            updateTripDisplay();
+            
+            const btn = document.getElementById('check-btn');
+            btn.disabled = false;
+            // DÜZELTME: Buton classlarını sıfırla
+            btn.className = "group relative flex-1 overflow-hidden rounded-2xl bg-slate-800 p-4 text-center transition-all hover:bg-slate-700 hover:shadow-lg hover:shadow-indigo-500/10 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed border border-white/5";
+            
+            btn.innerHTML = `
+                <div class="relative z-10 flex items-center justify-center gap-3">
+                    <i class="fas fa-eye text-indigo-400 text-lg md:text-xl group-hover:scale-110 transition-transform"></i>
+                    <div class="flex flex-col items-start">
+                        <span class="font-bold text-white text-base md:text-lg">Lambaları Kontrol Et</span>
+                        <span class="text-xs text-slate-400 group-hover:text-slate-300">Enerji harcar</span>
+                    </div>
+                </div>
+            `;
+            renderSwitches(count);
+        }
+
+        function updateTripDisplay() {
+            const config = gameConfig[currentLevelIndex];
+            document.getElementById('trip-count').innerHTML = `<span class="text-amber-400">${trips}</span><span class="text-slate-600 mx-1">/</span><span class="text-slate-400">${config.maxTrips}</span>`;
+        }
+
+        function renderSwitches(count) {
+            const container = document.getElementById('switches-container');
+            container.innerHTML = '';
+            
+            // Grid responsiv ayarı
+            if(count === 2) container.className = "grid grid-cols-2 gap-4 md:gap-12 justify-items-center max-w-md mx-auto w-full";
+            else if(count === 4) container.className = "grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-8 justify-items-center w-full";
+            else container.className = "grid grid-cols-4 gap-2 md:gap-4 justify-items-center w-full";
+
+            for (let i = 0; i < count; i++) {
+                const wrapper = document.createElement('div');
+                wrapper.className = "flex flex-col items-center group w-full max-w-[120px]";
+                
+                // Dropdown Options
+                let options = `<option value="" class="text-slate-400">?</option>`;
+                for(let j=0; j<count; j++) {
+                    options += `<option value="${letters[j]}">${letters[j]}</option>`;
+                }
+
+                wrapper.innerHTML = `
+                    <div class="relative mb-3 md:mb-4 scale-90 md:scale-100" onclick="toggleSwitch(${i})">
+                        <!-- Switch Base -->
+                        <div class="w-14 h-24 md:w-16 md:h-28 bg-slate-800 rounded-lg switch-base relative cursor-pointer border border-slate-700/50 group-hover:border-slate-600 transition-colors">
+                            
+                            <!-- Screw Details -->
+                            <div class="absolute top-2 left-1/2 -translate-x-1/2 w-2 h-2 rounded-full bg-slate-900 border border-slate-700 shadow-inner flex items-center justify-center"><div class="w-full h-[1px] bg-slate-700 rotate-45"></div></div>
+                            <div class="absolute bottom-2 left-1/2 -translate-x-1/2 w-2 h-2 rounded-full bg-slate-900 border border-slate-700 shadow-inner flex items-center justify-center"><div class="w-full h-[1px] bg-slate-700 rotate-45"></div></div>
+
+                            <!-- Thumb Track -->
+                            <div class="absolute top-6 bottom-6 left-1/2 -translate-x-1/2 w-2 bg-black/40 rounded-full shadow-inner"></div>
+
+                            <!-- Moving Thumb -->
+                            <div id="switch-thumb-${i}" class="absolute w-10 md:w-12 h-12 md:h-14 bg-gradient-to-b from-slate-600 to-slate-700 rounded-md switch-thumb top-[55%] left-1/2 -translate-x-1/2 flex items-center justify-center border-t border-slate-500 z-10">
+                                <!-- Grip Lines -->
+                                <div class="w-6 md:w-8 h-full flex flex-col justify-center gap-1 opacity-30">
+                                    <div class="w-full h-[1px] bg-black"></div>
+                                    <div class="w-full h-[1px] bg-black"></div>
+                                    <div class="w-full h-[1px] bg-black"></div>
+                                </div>
+                            </div>
+                            
+                            <!-- Status LED -->
+                            <div id="led-${i}" class="absolute top-[-10px] md:top-[-15px] right-[-5px] md:right-[-10px] w-2 h-2 md:w-3 md:h-3 bg-red-900 rounded-full led-glow transition-all duration-500 border border-black/50"></div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col items-center w-full gap-2">
+                        <span class="text-[9px] md:text-[10px] font-bold tracking-widest text-slate-500 uppercase">NO.${i+1}</span>
+                        <div class="relative w-full">
+                            <select onchange="updateGuess(${i}, this.value)" class="w-full bg-slate-800/50 text-white text-center text-xs md:text-sm font-bold p-2 md:p-2.5 rounded-lg border border-white/10 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 appearance-none cursor-pointer hover:bg-slate-800 transition-colors shadow-sm">
+                                ${options}
+                            </select>
+                            <div class="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-500 text-[10px] md:text-xs">
+                                <i class="fas fa-chevron-down"></i>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(wrapper);
+            }
+        }
+
+        function toggleSwitch(index) {
+            switchStates[index] = !switchStates[index];
+            const thumb = document.getElementById(`switch-thumb-${index}`);
+            const led = document.getElementById(`led-${index}`);
+            
+            if (switchStates[index]) {
+                // ON
+                thumb.style.top = '10%'; 
+                thumb.className = "absolute w-10 md:w-12 h-12 md:h-14 bg-gradient-to-b from-slate-200 to-slate-400 rounded-md switch-thumb active left-1/2 -translate-x-1/2 flex items-center justify-center border-t border-white z-10";
+                
+                led.classList.remove('bg-red-900');
+                led.classList.add('bg-green-500', 'active');
+            } else {
+                // OFF
+                thumb.style.top = '55%'; 
+                thumb.className = "absolute w-10 md:w-12 h-12 md:h-14 bg-gradient-to-b from-slate-600 to-slate-700 rounded-md switch-thumb left-1/2 -translate-x-1/2 flex items-center justify-center border-t border-slate-500 z-10";
+                
+                led.classList.add('bg-red-900');
+                led.classList.remove('bg-green-500', 'active');
+            }
+        }
+
+        function updateGuess(switchIndex, value) {
+            userGuesses[switchIndex] = value;
+        }
+
+        function checkBulbs() {
+            const config = gameConfig[currentLevelIndex];
+            if(trips >= config.maxTrips) return;
+
+            trips++;
+            updateTripDisplay();
+            
+            if(trips >= config.maxTrips) {
+                const btn = document.getElementById('check-btn');
+                btn.disabled = true;
+                btn.innerHTML = `
+                    <div class="relative z-10 flex items-center justify-center gap-3 opacity-50">
+                        <i class="fas fa-ban text-red-400 text-lg md:text-xl"></i>
+                        <div class="flex flex-col items-start">
+                            <span class="font-bold text-red-200 text-base md:text-lg">Enerji Tükendi</span>
+                            <span class="text-xs text-red-300">Daha fazla kontrol edemezsin</span>
+                        </div>
+                    </div>
+                `;
+                btn.className = "flex-1 overflow-hidden rounded-2xl bg-red-900/20 p-4 text-center border border-red-500/20 cursor-not-allowed";
+            }
+
+            const container = document.getElementById('bulbs-display');
+            const count = config.items;
+            container.innerHTML = '';
+            
+            const currentLitIndices = [];
+            for(let bulbId = 0; bulbId < count; bulbId++) {
+                const connectedSwitchId = mapping.indexOf(bulbId);
+                const isOn = switchStates[connectedSwitchId];
+                if(isOn) currentLitIndices.push(bulbId);
+                
+                const bulbDiv = document.createElement('div');
+                // Responsive classlar: mobilde daha az margin/scale
+                bulbDiv.className = `bulb-assembly ${isOn ? 'active' : ''} flex flex-col items-center scale-90 md:scale-100`;
+                
+                bulbDiv.innerHTML = `
+                    <!-- 3D Lamba Yapısı -->
+                    <div class="bulb-wire"></div>
+                    <div class="bulb-socket"></div>
+                    <div class="bulb-glass">
+                        <div class="bulb-filament"></div>
+                    </div>
+                    
+                    <!-- Etiket -->
+                    <div class="mt-4 md:mt-8 bg-slate-900/90 backdrop-blur px-3 py-1 md:px-4 md:py-2 rounded-lg border border-white/20 text-center min-w-[40px] md:min-w-[50px] shadow-xl">
+                        <span class="text-lg md:text-2xl font-bold font-mono ${isOn ? 'text-white' : 'text-slate-500'}">${letters[bulbId]}</span>
+                    </div>
+                `;
+                container.appendChild(bulbDiv);
+            }
+
+            // Record history
+            history.push({
+                switches: [...switchStates],
+                litIndices: currentLitIndices
+            });
+
+            const modal = document.getElementById('bulb-room-modal');
+            modal.classList.remove('hidden');
+        }
+
+        function closeBulbRoom() {
+            document.getElementById('bulb-room-modal').classList.add('hidden');
+        }
+
+        function getPermutations(arr) {
+            if (arr.length <= 1) return [arr];
+            const result = [];
+            for (let i = 0; i < arr.length; i++) {
+                const current = arr[i];
+                const remaining = arr.slice(0, i).concat(arr.slice(i + 1));
+                const remainingPerms = getPermutations(remaining);
+                for (let j = 0; j < remainingPerms.length; j++) {
+                    result.push([current].concat(remainingPerms[j]));
+                }
+            }
+            return result;
+        }
+
+        function arraysEqual(a, b) {
+            if (a.length !== b.length) return false;
+            for (let i = 0; i < a.length; i++) {
+                if (a[i] !== b[i]) return false;
+            }
+            return true;
+        }
+
+        function isConsistent(testMapping, historyRecord) {
+            const expectedLit = [];
+            const count = testMapping.length;
+            
+            for(let bulbId = 0; bulbId < count; bulbId++) {
+                const switchId = testMapping.indexOf(bulbId);
+                if(historyRecord.switches[switchId]) {
+                    expectedLit.push(bulbId);
+                }
+            }
+            
+            expectedLit.sort((a,b) => a-b);
+            const actualLit = [...historyRecord.litIndices].sort((a,b) => a-b);
+            
+            return arraysEqual(expectedLit, actualLit);
+        }
+
+        function submitGuess() {
+            const count = gameConfig[currentLevelIndex].items;
+            
+            if(userGuesses.includes('') || userGuesses.includes(undefined)) {
+                showResult(false, "Eksik Veri", "Lütfen tüm anahtarlar için bir tahmin seçin.", false);
+                return;
+            }
+
+            const uniqueGuesses = new Set(userGuesses.filter(x => x));
+            if(uniqueGuesses.size !== count) {
+                showResult(false, "Sistem Hatası", "Bir lambayı birden fazla anahtara bağladınız. Her bağlantı benzersiz olmalıdır.", false);
+                return;
+            }
+
+            // Convert user guesses to mapping format for comparison
+            const userMapping = userGuesses.map(g => letters.indexOf(g));
+
+            let allCorrect = true;
+            for(let i=0; i<count; i++) {
+                if(mapping[i] !== userMapping[i]) {
+                    allCorrect = false;
+                    break;
+                }
+            }
+
+            // ANTI-LUCK MECHANISM:
+            // If the user guessed correctly, check if they actually eliminated all other possibilities.
+            if (allCorrect) {
+                const baseArr = Array.from({length: count}, (_, i) => i);
+                const allPerms = getPermutations(baseArr);
+                
+                // Find all mappings consistent with the user's observations
+                const validAlternatives = allPerms.filter(perm => {
+                    return history.every(record => isConsistent(perm, record));
+                });
+
+                // If there is a valid alternative that is NOT what the user guessed,
+                // it means the user made a lucky guess without enough information.
+                // We punish this by switching the reality to that alternative.
+                const alternative = validAlternatives.find(perm => !arraysEqual(perm, userMapping));
+                
+                if (alternative) {
+                    console.log("Lucky guess detected. Changing reality.");
+                    mapping = alternative;
+                    allCorrect = false;
+                }
+            }
+
+            if(allCorrect) {
+                // BAŞARILI DURUM
+                if(currentLevelIndex < 2) {
+                    showResult(true, "Başarılı Bağlantı!", `${trips} enerji harcayarak devreyi çözdünüz.`, false);
+                    document.getElementById('next-level-btn').classList.remove('hidden');
+                    document.getElementById('restart-btn').classList.add('hidden');
+                    document.getElementById('close-modal-btn').classList.add('hidden');
+                } else {
+                    showResult(true, "Görev Tamamlandı!", `Mükemmel mühendislik! Tüm seviyeleri tamamladınız.`, false);
+                    document.getElementById('next-level-btn').classList.add('hidden');
+                    document.getElementById('restart-btn').classList.add('hidden'); 
+                    document.getElementById('close-modal-btn').classList.remove('hidden');
+                }
+            } else {
+                // BAŞARISIZ DURUM (OYUN BİTTİ)
+                showResult(false, "Oyun Bitti", "Yanlış bağlantı! Yetersiz veri veya yanlış mantık. Sistem kilitlendi.", true);
+                document.getElementById('next-level-btn').classList.add('hidden');
+                document.getElementById('restart-btn').classList.remove('hidden');
+                document.getElementById('close-modal-btn').classList.add('hidden'); // Kapatmayı engelle
+            }
+        }
+
+        function showResult(success, title, message, isGameOver) {
+            const modal = document.getElementById('result-modal');
+            const iconContainer = document.getElementById('result-icon-container');
+            const titleEl = document.getElementById('result-title');
+            const msgEl = document.getElementById('result-message');
+
+            if(success) {
+                iconContainer.className = "w-16 h-16 md:w-20 md:h-20 mx-auto rounded-full flex items-center justify-center mb-6 text-2xl md:text-3xl shadow-2xl bg-gradient-to-br from-green-400 to-emerald-600 text-white shadow-emerald-500/40";
+                iconContainer.innerHTML = '<i class="fas fa-check"></i>';
+                titleEl.className = "text-xl md:text-2xl font-bold text-emerald-400 mb-2";
+            } else {
+                iconContainer.className = "w-16 h-16 md:w-20 md:h-20 mx-auto rounded-full flex items-center justify-center mb-6 text-2xl md:text-3xl shadow-2xl bg-gradient-to-br from-red-500 to-rose-600 text-white shadow-rose-500/40";
+                iconContainer.innerHTML = '<i class="fas fa-times"></i>';
+                titleEl.className = "text-xl md:text-2xl font-bold text-rose-400 mb-2";
+            }
+
+            // Eksik veri veya duplicate hatası ise (isGameOver false) kapat butonu açık kalsın
+            if(!success && !isGameOver) {
+                document.getElementById('restart-btn').classList.add('hidden');
+                document.getElementById('close-modal-btn').classList.remove('hidden');
+            }
+
+            titleEl.textContent = title;
+            msgEl.textContent = message;
+            modal.classList.remove('hidden');
+        }
+
+        function closeResultModal() {
+            document.getElementById('result-modal').classList.add('hidden');
+        }
+
+        function restartLevel() {
+            closeResultModal();
+            loadLevel(currentLevelIndex);
+        }
+
+        function nextLevel() {
+            closeResultModal();
+            loadLevel(currentLevelIndex + 1);
+        }
+
+        initGame();
+
+        // --- Plasma Background Animation ---
+        (function() {
+            const canvas = document.getElementById('plasma-bg');
+            const ctx = canvas.getContext('2d');
+            
+            let width, height;
+            let time = 0;
+            
+            // Particles for electricity
+            const particles = [];
+            const particleCount = 40; // Reduced for performance (was 75)
+
+            class Particle {
+                constructor() {
+                    this.reset();
+                }
+
+                reset() {
+                    this.x = Math.random() * width;
+                    this.y = Math.random() * height;
+                    this.vx = (Math.random() - 0.5) * 1.5; // Faster movement
+                    this.vy = (Math.random() - 0.5) * 1.5;
+                    this.life = Math.random() * 100 + 100;
+                    this.size = Math.random() * 3 + 1; // Larger particles
+                    this.hue = Math.random() * 60 + 220; // Blue to Purple range
+                }
+
+                update() {
+                    this.x += this.vx;
+                    this.y += this.vy;
+                    
+                    // Bounce off walls
+                    if (this.x < 0 || this.x > width) this.vx *= -1;
+                    if (this.y < 0 || this.y > height) this.vy *= -1;
+
+                    // Jitter movement
+                    this.x += (Math.random() - 0.5) * 2;
+                    this.y += (Math.random() - 0.5) * 2;
+                }
+            }
+
+            function resize() {
+                width = canvas.width = window.innerWidth;
+                height = canvas.height = window.innerHeight;
+                particles.length = 0;
+                for(let i=0; i<particleCount; i++) {
+                    particles.push(new Particle());
+                }
+            }
+
+            window.addEventListener('resize', resize);
+            resize();
+
+            function drawLightning(x1, y1, x2, y2, displace, iteration) {
+                if (iteration < 1) {
+                    ctx.beginPath();
+                    ctx.moveTo(x1, y1);
+                    ctx.lineTo(x2, y2);
+                    ctx.stroke();
+                    return;
+                }
+                
+                const midX = (x1 + x2) / 2;
+                const midY = (y1 + y2) / 2;
+                const midX_disp = midX + (Math.random() - 0.5) * displace;
+                const midY_disp = midY + (Math.random() - 0.5) * displace;
+                
+                drawLightning(x1, y1, midX_disp, midY_disp, displace / 2, iteration - 1);
+                drawLightning(midX_disp, midY_disp, x2, y2, displace / 2, iteration - 1);
+            }
+
+            function animate() {
+                ctx.clearRect(0, 0, width, height);
+                
+                // Draw deep nebulas - darker background for contrast
+                const gradient = ctx.createRadialGradient(width/2, height/2, 0, width/2, height/2, width);
+                gradient.addColorStop(0, 'rgba(20, 10, 60, 0.4)');
+                gradient.addColorStop(1, 'rgba(2, 6, 23, 0.9)');
+                ctx.fillStyle = gradient;
+                ctx.fillRect(0, 0, width, height);
+
+                time += 0.01;
+
+                // Update particles
+                particles.forEach(p => p.update());
+
+                // Draw connections (Plasma)
+                ctx.globalCompositeOperation = 'screen'; // Brighter blending
+                
+                // 1. Draw glowing nodes (REMOVED as per request)
+                /*
+                particles.forEach(p => {
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fillStyle = `hsla(${p.hue}, 80%, 60%, 0.8)`;
+                    ctx.shadowBlur = 15;
+                    ctx.shadowColor = `hsla(${p.hue}, 80%, 60%, 1)`;
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+                });
+                */
+
+                // 2. Connect nearby particles with "electricity"
+                ctx.lineWidth = 1.5;
+
+                for (let i = 0; i < particles.length; i++) {
+                    for (let j = i + 1; j < particles.length; j++) {
+                        const dx = particles[i].x - particles[j].x;
+                        const dy = particles[i].y - particles[j].y;
+                        const dist = Math.sqrt(dx*dx + dy*dy);
+
+                        // Connection distance
+                        if (dist < 180) {
+                            const opacity = 1 - (dist / 180);
+                            
+                            // Base electric line (REMOVED straight lines)
+                            /*
+                            ctx.beginPath();
+                            ctx.moveTo(particles[i].x, particles[i].y);
+                            ctx.lineTo(particles[j].x, particles[j].y);
+                            ctx.strokeStyle = `rgba(100, 200, 255, ${opacity * 0.4})`;
+                            ctx.stroke();
+                            */
+
+                            // Always draw faint lightning instead of straight lines for close particles
+                            // This replaces the linear line with a "current" look
+                            if (dist < 150) {
+                                ctx.beginPath();
+                                ctx.strokeStyle = `rgba(100, 200, 255, ${opacity * 0.15})`; // Very faint base electricity
+                                // Optimized: iteration 1 (2 segments) instead of 2 (4 segments)
+                                drawLightning(particles[i].x, particles[i].y, particles[j].x, particles[j].y, 15, 1);
+                                ctx.stroke();
+                            }
+
+                            // Occasional bright bolt (Higher frequency and intensity)
+                            if (Math.random() > 0.98) { // Reduced chance slightly for performance (0.95 -> 0.98)
+                                ctx.beginPath();
+                                ctx.strokeStyle = `rgba(200, 230, 255, ${opacity * 0.8})`;
+                                ctx.shadowBlur = 20; // Slightly reduced blur radius
+                                ctx.shadowColor = '#0ff'; // Cyan glow
+                                // Optimized: iteration 3 (8 segments) instead of 4 (16 segments)
+                                drawLightning(particles[i].x, particles[i].y, particles[j].x, particles[j].y, 30, 3);
+                                ctx.stroke();
+                                ctx.shadowBlur = 0;
+                            }
+                        }
+                    }
+                }
+
+                // 3. Central "Plasma Ball" tendrils (More intense, Slower, Electric Wave feel)
+                ctx.lineWidth = 3;
+                ctx.shadowBlur = 15; // Increased glow for wave effect
+                ctx.shadowColor = '#8b5cf6'; // Violet glow
+                
+                for (let i = 0; i < 4; i++) {
+                    ctx.beginPath();
+                    // Slower movement (time * 0.2 instead of 0.5)
+                    let yOffset = Math.sin(time * 0.2 + i) * 300;
+                    ctx.strokeStyle = `rgba(139, 92, 246, ${0.1 + Math.sin(time * 0.5 + i)*0.05})`; 
+                    
+                    ctx.moveTo(0, height/2 + yOffset * 0.5);
+                    for (let x = 0; x < width; x += 15) { // Increased step size for performance (5 -> 15)
+                        // Complex wave combination for electric feel
+                        // Base slow wave + Fast jittery wave
+                        const y = height/2 + yOffset * 0.5 + 
+                                  Math.sin(x * 0.002 + time * 0.3 + i) * 150 + // Slow carrier wave
+                                  Math.sin(x * 0.02 - time * 1.5) * 20 +      // Faster ripple
+                                  (Math.random() - 0.5) * 5;                  // Electric noise
+                        ctx.lineTo(x, y);
+                    }
+                    ctx.stroke();
+                }
+                ctx.shadowBlur = 0;
+
+                ctx.globalCompositeOperation = 'source-over';
+                requestAnimationFrame(animate);
+            }
+
+            animate();
+        })();
+    </script>
+</body>
+</html>
